@@ -7,7 +7,7 @@ import type { ToolCall, ToolResult } from "../tools/index.js";
  * catalog vocabulary in PlannerContext. It never branches on full prompts.
  */
 export class MockLLMClient implements LLMClient {
-  plan(question: string, ctx: PlannerContext): AgentPlan {
+  async plan(question: string, ctx: PlannerContext): Promise<AgentPlan> {
     const q = question.toLowerCase();
     const entities = extractEntities(q, ctx);
     const assumptions: string[] = [];
@@ -88,7 +88,7 @@ export class MockLLMClient implements LLMClient {
     return { intent: "search", toolCalls: calls, assumptions };
   }
 
-  synthesize(question: string, plan: AgentPlan, results: ToolResult[]): string {
+  async synthesize(question: string, plan: AgentPlan, results: ToolResult[]): Promise<string> {
     // Templates grounded strictly on tool output; the Agent decides responseType.
     const lines: string[] = [];
     for (const r of results) {

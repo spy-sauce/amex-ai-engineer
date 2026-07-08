@@ -22,8 +22,8 @@ export class Agent {
     };
   }
 
-  ask(question: string): AskResponse {
-    const plan = this.llm.plan(question, this.plannerCtx);
+  async ask(question: string): Promise<AskResponse> {
+    const plan = await this.llm.plan(question, this.plannerCtx);
     const results: ToolResult[] = plan.toolCalls.map((c) => executeTool(c, this.ctx));
 
     // chain: "deprecated + depended on" → dependents of each search hit
@@ -36,7 +36,7 @@ export class Agent {
     }
 
     const responseType = classify(results, plan.intent, question);
-    const answer = buildAnswer(this.llm, question, plan, results, responseType, this.ctx);
+    const answer = await buildAnswer(this.llm, question, plan, results, responseType, this.ctx);
     return {
       responseType,
       answer,
@@ -72,10 +72,10 @@ function hasRows(r: ToolResult): boolean {
   return true;
 }
 
-function buildAnswer(
-  llm: LLMClient, question: string, plan: ReturnType<LLMClient["plan"]>,
+async function buildAnswer(
+  llm: LLMClient, question: string, plan: Awaited<ReturnType<LLMClient["plan"]>>,
   results: ToolResult[], type: ResponseType, ctx: ToolContext
-): string {
+): Promise<string> {
   if (type === "empty-result") {
     const preds = results
       .filter((r) => r.tool === "searchCatalog" && r.ok)
@@ -109,7 +109,7 @@ function buildAnswer(
     return `I can't hand you that spec —${desc} no OpenAPI spec file is available for it (only ${ctx.specs.size} of the ${ctx.catalog.apis.length} catalog APIs have specs).${extra} Want the catalog metadata for ${name} instead?`;
   }
 
-  const body = llm.synthesize(question, plan, results);
+  const body = await llm.synthesize(question, plan, results);
   const assumptionNote = plan.assumptions.length ? `\n\n_Assumptions: ${plan.assumptions.join(" ")}_` : "";
   return body + assumptionNote;
 }

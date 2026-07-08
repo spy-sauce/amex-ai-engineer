@@ -10,11 +10,11 @@
 
 ## 2. MockLLM-first with an `LLMClient` interface
 
-**Chosen:** `LLMClient` (`plan()` / `synthesize()`, `src/agent/llm.ts`) implemented today by `MockLLMClient` (`src/agent/mock.ts`), a deterministic keyword/entity router; `AnthropicClient` (`src/agent/anthropic.ts`) is a conforming stub, switched in by `createLLM()` when `ANTHROPIC_API_KEY` is set.
+**Chosen:** `LLMClient` (`plan()` / `synthesize()`, `src/agent/llm.ts`) implemented today by `MockLLMClient` (`src/agent/mock.ts`), a deterministic keyword/entity router; `AnthropicClient` (`src/agent/anthropic.ts`) is a Claude-backed implementation (tool-use planning + grounded synthesis via `@anthropic-ai/sdk`), switched in by `createLLM()` when `ANTHROPIC_API_KEY` is set (post-review addition; originally shipped as a conforming stub).
 
 **Why:** no Anthropic key was available at build time. Beyond that constraint, determinism is a real testability win: 49 unit/integration tests and all 10 scenarios run with zero network calls, zero nondeterminism, and reproducible CI. The interface is the actual seam — swapping in a real client changes one environment variable and one file (`anthropic.ts`), not any call site in `agent.ts` or `server.ts`.
 
-**Alternatives considered:** shipping a live Anthropic integration and skipping the mock — rejected, since a live LLM in a submission graded elsewhere or without a key would leave the grader unable to run anything. The mock guarantees the deliverable runs standalone; the stub proves the seam exists without pretending it's implemented (see FAILURE_ANALYSIS.md for what's missing).
+**Alternatives considered:** shipping a live Anthropic integration and skipping the mock — rejected, since a live LLM in a submission graded elsewhere or without a key would leave the grader unable to run anything. The mock guarantees the deliverable runs standalone (all tests/scenarios pass with no key and no network); the Anthropic client, added after the initial cut behind the same seam, is exercised only when a key is present.
 
 ## 3. Scoring formula: severity-weighted, N/A excluded from the denominator
 

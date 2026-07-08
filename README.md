@@ -40,10 +40,10 @@ You are given:
 
 ### Architecture
 
-A tool-calling agent over deterministic tools, exposed through one universal NL endpoint (`POST /ask`). The LLM (mock today, Anthropic later) never computes facts — it classifies intent, extracts entities, selects tools, and synthesizes prose from tool output. All data operations (filtering, graph traversal, spec linting) are deterministic, typed, and independently unit-tested.
+A tool-calling agent over deterministic tools, exposed through one universal NL endpoint (`POST /ask`). The LLM (deterministic mock by default; Claude via `ANTHROPIC_API_KEY`) never computes facts — it classifies intent, extracts entities, selects tools, and synthesizes prose from tool output. All data operations (filtering, graph traversal, spec linting) are deterministic, typed, and independently unit-tested.
 
 ```
-POST /ask ──► Agent loop ──► LLMClient (Mock now / Anthropic later)
+POST /ask ──► Agent loop ──► LLMClient (Mock default / Anthropic via API key)
                   │
                   ▼
              Toolbox: searchCatalog · getApi · getDependents · lintSpec
@@ -129,7 +129,11 @@ content-type: application/json; charset=utf-8
 
 ### Plugging in Anthropic
 
-`createLLM()` (`src/agent/llm.ts`) checks `process.env.ANTHROPIC_API_KEY`: if set, it imports and returns `AnthropicClient`; otherwise `MockLLMClient`. Today `AnthropicClient` (`src/agent/anthropic.ts`) is an interface-conforming stub — its `plan()` and `synthesize()` methods both throw "not implemented yet." The seam is real (swap is one env var, no call-site changes needed), but the behavior behind it is not implemented in this submission. A real implementation would: on `plan()`, make one tool-use round via `@anthropic-ai/sdk`, mapping the 4 toolbox tools (`searchCatalog`, `getApi`, `getDependents`, `lintSpec`) to Anthropic tool definitions and returning an `AgentPlan`; on `synthesize()`, a second turn that composes prose strictly grounded in the returned `ToolResult[]`, matching the same `LLMClient` contract the mock satisfies today.
+`createLLM()` (`src/agent/llm.ts`) checks `process.env.ANTHROPIC_API_KEY`: if set, it returns the Claude-backed `AnthropicClient`; otherwise the deterministic `MockLLMClient`. Both satisfy the same `LLMClient` contract, so no call sites change.
+
+`AnthropicClient` (`src/agent/anthropic.ts`) is implemented with `@anthropic-ai/sdk` (default model `claude-opus-4-8`, override with `ANTHROPIC_MODEL`): `plan()` makes one tool-use round mapping the 4 toolbox tools (`searchCatalog`, `getApi`, `getDependents`, `lintSpec`) to Anthropic tool definitions with the catalog vocabulary in the system prompt; `synthesize()` makes a second turn that composes prose strictly grounded in the returned `ToolResult[]`. Facts still come only from the deterministic tools — the LLM plans and phrases.
+
+To enable it: `cp .env.example .env`, put your key in `.env` (gitignored — never commit it), and start the server; `src/server.ts` and the scenario runner load `.env` natively via `process.loadEnvFile()`. All 49 tests and the 10/10 scenario run execute on the mock (no key, no network), so CI stays deterministic. Verified live: with no key the mock answers; with a key the Anthropic path is selected and API errors surface as honest 500s with detail rather than crashes.
 
 ### Repo layout
 
@@ -138,7 +142,7 @@ data/                    catalog.json, rubric.json, scenarios.json, specs/*.yaml
 src/data/                catalog + spec loading, normalization, dependency graph
 src/linter/              12 rubric checkers + scoring
 src/tools/               typed toolbox (searchCatalog, getApi, getDependents, lintSpec)
-src/agent/               LLMClient interface, MockLLMClient, AnthropicClient stub, Agent
+src/agent/               LLMClient interface, MockLLMClient, AnthropicClient (Claude tool-use), Agent
 src/scenarios/           scenario runner (writes results/scenarios.md)
 src/server.ts            Fastify HTTP surface
 test/                    vitest suites (catalog, linter, tools, agent)

@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+try { process.loadEnvFile(); } catch { /* no .env — mock LLM unless ANTHROPIC_API_KEY is exported */ }
 import { loadCatalog } from "./data/catalog.js";
 import { loadSpecs } from "./data/specs.js";
 import { lintSpec } from "./linter/lint.js";
@@ -19,7 +20,7 @@ app.post<{ Body: { question?: string } }>("/ask", async (req, reply) => {
     return reply.code(400).send({ error: "Body must be JSON: { \"question\": \"...\" }" });
   }
   try {
-    return agent.ask(question);
+    return await agent.ask(question);
   } catch (err) {
     req.log.error(err);
     return reply.code(500).send({ error: "Agent failed to answer", detail: String(err) });

@@ -13,8 +13,8 @@ export interface AgentPlan {
 }
 
 export interface LLMClient {
-  plan(question: string, ctx: PlannerContext): AgentPlan;
-  synthesize(question: string, plan: AgentPlan, results: ToolResult[]): string;
+  plan(question: string, ctx: PlannerContext): Promise<AgentPlan>;
+  synthesize(question: string, plan: AgentPlan, results: ToolResult[]): Promise<string>;
 }
 
 export async function createLLM(): Promise<LLMClient> {
